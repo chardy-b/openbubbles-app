@@ -122,6 +122,8 @@ class Attachment {
 
   String get convertedPath => "$path.png";
 
+  String get livePhotoPath => "$path.live.mov";
+
   bool get existsOnDisk => false;
 
   Future<bool> get existsOnDiskAsync async => false;

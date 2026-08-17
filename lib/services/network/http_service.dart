@@ -7,6 +7,8 @@ import 'package:bluebubbles/utils/file_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response, FormData, MultipartFile;
+import 'package:path/path.dart' as p;
+import 'package:universal_io/io.dart';
 import 'backend_service.dart';
 
 /// Get an instance of our [HttpService]
@@ -252,18 +254,52 @@ class HttpBackend implements BackendService {
   }
 
   @override
-  Future<bool> downloadLivePhoto(Attachment att, String target, {void Function(int p1, int p2)? onReceiveProgress, CancelToken? cancelToken}) async {
-    var response = await http.downloadLivePhoto(att.guid!, onReceiveProgress: onReceiveProgress, cancelToken: cancelToken);
-    if (response.statusCode != 200) {
-      return false;
+  Future<PlatformFile?> fetchLivePhoto(Attachment att,
+      {void Function(int p1, int p2)? onReceiveProgress, CancelToken? cancelToken}) async {
+    if (!att.hasLivePhoto) return null;
+
+    // Web has no writable app-cache path (the in-app player is gated off on web
+    // anyway), so just hand back the bytes directly, matching how attachment
+    // downloads already behave on web elsewhere in this service.
+    if (kIsWeb) {
+      final response = await http.downloadLivePhoto(att.guid!, onReceiveProgress: onReceiveProgress, cancelToken: cancelToken);
+      if (response.statusCode != 200) return null;
+      return PlatformFile(name: "${att.transferName ?? att.guid ?? 'live_photo'}.mov", size: response.data.length, bytes: response.data);
     }
-    final file = PlatformFile(
-      name: target,
-      size: response.data.length,
-      bytes: response.data,
-    );
-    await as.saveToDisk(file);
-    return true;
+
+    final finalPath = att.livePhotoPath;
+    final finalFile = File(finalPath);
+    if (await finalFile.exists()) {
+      return PlatformFile(name: p.basename(finalPath), size: await finalFile.length(), path: finalPath);
+    }
+
+    final response = await http.downloadLivePhoto(att.guid!, onReceiveProgress: onReceiveProgress, cancelToken: cancelToken);
+    if (response.statusCode != 200) {
+      return null;
+    }
+
+    final tempPath = "$finalPath.part";
+    if (!p.canonicalize(tempPath).startsWith(p.canonicalize(att.directory))) {
+      throw Exception("Path traversal detected, are we under attack??");
+    }
+    final tempFile = File(tempPath);
+    await tempFile.create(recursive: true);
+    await tempFile.writeAsBytes(response.data);
+
+    // Atomic hand-off: only the fully-written file ever lands at finalPath, so a
+    // crash or connection drop mid-download can never leave a corrupt/partial file
+    // there for the player to pick up.
+    try {
+      await tempFile.rename(finalPath);
+    } on FileSystemException {
+      if (await finalFile.exists()) {
+        await tempFile.delete().catchError((_) => tempFile);
+      } else {
+        rethrow;
+      }
+    }
+
+    return PlatformFile(name: p.basename(finalPath), size: await finalFile.length(), path: finalPath);
   }
 
   @override

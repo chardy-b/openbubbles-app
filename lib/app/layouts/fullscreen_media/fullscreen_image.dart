@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:bluebubbles/app/layouts/conversation_view/widgets/message/attachment/live_photo_player.dart';
 import 'package:bluebubbles/app/layouts/fullscreen_media/dialogs/metadata_dialog.dart';
 import 'package:bluebubbles/app/wrappers/stateful_boilerplate.dart';
 import 'package:bluebubbles/utils/share.dart';
@@ -24,6 +25,8 @@ class FullscreenImage extends StatefulWidget {
     required this.showInteractions,
     required this.updatePhysics,
     this.onOverlayToggle,
+    this.isCurrentPage = true,
+    this.controller,
   });
 
   final PlatformFile file;
@@ -31,6 +34,15 @@ class FullscreenImage extends StatefulWidget {
   final bool showInteractions;
   final Function(ScrollPhysics) updatePhysics;
   final Function(bool)? onOverlayToggle;
+  // Whether this page is the one currently visible in the fullscreen PageView.
+  // Used to stop Live Photo playback when the user swipes to another page,
+  // since this widget's state is kept alive (not disposed) while off-screen.
+  final bool isCurrentPage;
+  // The chat's existing ConversationViewController, when the caller (the
+  // fullscreen holder) has one in scope for the current chat. Passed through
+  // to LivePhotoPlayer so it doesn't have to derive (and risk Get.put()-ing)
+  // its own.
+  final ConversationViewController? controller;
 
   @override
   State<FullscreenImage> createState() => _FullscreenImageState();
@@ -95,6 +107,31 @@ class _FullscreenImageState extends OptimizedState<FullscreenImage> with Automat
         hasError = true;
       });
     });
+  }
+
+  Widget _buildPhotoView(BuildContext context) {
+    return PhotoView(
+      gaplessPlayback: true,
+      minScale: PhotoViewComputedScale.contained,
+      maxScale: PhotoViewComputedScale.contained * 10,
+      controller: controller,
+      imageProvider: MemoryImage(bytes!),
+      loadingBuilder: (BuildContext context, ImageChunkEvent? ev) {
+        return Center(child: buildProgressIndicator(context));
+      },
+      scaleStateChangedCallback: (scale) {
+        if (scale == PhotoViewScaleState.zoomedIn ||
+            scale == PhotoViewScaleState.covering ||
+            scale == PhotoViewScaleState.originalSize) {
+          widget.updatePhysics(const NeverScrollableScrollPhysics());
+        } else {
+          widget.updatePhysics(ThemeSwitcher.getScrollPhysics());
+        }
+      },
+      errorBuilder: (context, object, stacktrace) =>
+          Center(child: Text("Failed to display image", style: context.theme.textTheme.bodyLarge)),
+      filterQuality: FilterQuality.high,
+    );
   }
 
   @override
@@ -220,28 +257,15 @@ class _FullscreenImageState extends OptimizedState<FullscreenImage> with Automat
             bytes != null
                 ? Padding(
                     padding: EdgeInsets.only(bottom: widget.showInteractions ? 60.0 : 0),
-                    child: PhotoView(
-                      gaplessPlayback: true,
-                      minScale: PhotoViewComputedScale.contained,
-                      maxScale: PhotoViewComputedScale.contained * 10,
-                      controller: controller,
-                      imageProvider: MemoryImage(bytes!),
-                      loadingBuilder: (BuildContext context, ImageChunkEvent? ev) {
-                        return Center(child: buildProgressIndicator(context));
-                      },
-                      scaleStateChangedCallback: (scale) {
-                        if (scale == PhotoViewScaleState.zoomedIn ||
-                            scale == PhotoViewScaleState.covering ||
-                            scale == PhotoViewScaleState.originalSize) {
-                          widget.updatePhysics(const NeverScrollableScrollPhysics());
-                        } else {
-                          widget.updatePhysics(ThemeSwitcher.getScrollPhysics());
-                        }
-                      },
-                      errorBuilder: (context, object, stacktrace) =>
-                          Center(child: Text("Failed to display image", style: context.theme.textTheme.bodyLarge)),
-                      filterQuality: FilterQuality.high,
-                    ),
+                    child: attachment.hasLivePhoto && !kIsWeb
+                        ? LivePhotoPlayer(
+                            attachment: attachment,
+                            holdToPlay: true,
+                            isCurrentPage: widget.isCurrentPage,
+                            stillChild: _buildPhotoView(context),
+                            controller: widget.controller,
+                          )
+                        : _buildPhotoView(context),
                   )
                 : hasError
                     ? Center(child: Text("Failed to load image", style: context.theme.textTheme.bodyLarge))

@@ -178,6 +178,8 @@ class FullscreenMediaHolderState extends OptimizedState<FullscreenMediaHolder> {
                           attachment: attachment,
                           file: content,
                           showInteractions: widget.showInteractions,
+                          isCurrentPage: index == currentIndex,
+                          controller: widget.currentChat?.controller,
                           updatePhysics: (ScrollPhysics p) {
                             if (physics != p) {
                               setState(() {
