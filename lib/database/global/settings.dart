@@ -57,6 +57,7 @@ class Settings {
   final RxBool filteredChatList = false.obs;
   final RxBool startVideosMuted = true.obs;
   final RxBool startVideosMutedFullscreen = true.obs;
+  final RxBool playLivePhotos = true.obs;
   final RxBool use24HrFormat = false.obs;
   final RxBool alwaysShowAvatars = false.obs;
   final RxBool notifyOnChatList = false.obs;
@@ -338,6 +339,7 @@ class Settings {
       'filteredChatList': filteredChatList.value,
       'startVideosMuted': startVideosMuted.value,
       'startVideosMutedFullscreen': startVideosMutedFullscreen.value,
+      'playLivePhotos': playLivePhotos.value,
       'use24HrFormat': use24HrFormat.value,
       'alwaysShowAvatars': alwaysShowAvatars.value,
       'notifyOnChatList': notifyOnChatList.value,
@@ -505,6 +507,7 @@ class Settings {
     ss.settings.filteredChatList.value = map['filteredChatList'] ?? false;
     ss.settings.startVideosMuted.value = map['startVideosMuted'] ?? true;
     ss.settings.startVideosMutedFullscreen.value = map['startVideosMutedFullscreen'] ?? true;
+    ss.settings.playLivePhotos.value = map['playLivePhotos'] ?? true;
     ss.settings.use24HrFormat.value = map['use24HrFormat'] ?? false;
     ss.settings.alwaysShowAvatars.value = map['alwaysShowAvatars'] ?? false;
     ss.settings.notifyOnChatList.value = map['notifyOnChatList'] ?? false;
@@ -676,6 +679,7 @@ class Settings {
     s.filteredChatList.value = map['filteredChatList'] ?? false;
     s.startVideosMuted.value = map['startVideosMuted'] ?? true;
     s.startVideosMutedFullscreen.value = map['startVideosMutedFullscreen'] ?? true;
+    s.playLivePhotos.value = map['playLivePhotos'] ?? true;
     s.use24HrFormat.value = map['use24HrFormat'] ?? false;
     s.alwaysShowAvatars.value = map['alwaysShowAvatars'] ?? false;
     s.notifyOnChatList.value = map['notifyOnChatList'] ?? false;

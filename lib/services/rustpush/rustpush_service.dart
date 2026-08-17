@@ -1235,27 +1235,47 @@ class RustPushBackend implements BackendService {
   }
 
   @override
-  Future<bool> downloadLivePhoto(Attachment attachment, String target,
+  Future<PlatformFile?> fetchLivePhoto(Attachment attachment,
       {void Function(int p1, int p2)? onReceiveProgress, CancelToken? cancelToken}) async {
-    var rustAttachment = api.restoreAttachment(data: attachment.metadata!["myIris"]);
-    var filePath = "${attachment.directory}/$target";
-    if (!canonicalize(filePath).startsWith(canonicalize(attachment.directory))) {
+    if (attachment.metadata?["myIris"] == null) return null;
+
+    final finalPath = attachment.livePhotoPath;
+    final finalFile = File(finalPath);
+    if (await finalFile.exists()) {
+      return PlatformFile(name: basename(finalPath), size: await finalFile.length(), path: finalPath);
+    }
+
+    final tempPath = "$finalPath.part";
+    if (!canonicalize(tempPath).startsWith(canonicalize(attachment.directory))) {
       throw Exception("Path traversal detected, are we under attack??");
     }
-    var stream = api.downloadAttachment(aps: pushService.state!.conn, attachment: rustAttachment, path: filePath);
+    final tempFile = File(tempPath);
+    if (await tempFile.exists()) {
+      await tempFile.delete();
+    }
+
+    var rustAttachment = api.restoreAttachment(data: attachment.metadata!["myIris"]);
+    var stream = api.downloadAttachment(aps: pushService.state!.conn, attachment: rustAttachment, path: tempPath);
     await for (final event in stream) {
       if (onReceiveProgress != null) {
         onReceiveProgress(event.prog, event.total);
       }
     }
-    final file = PlatformFile(
-      name: target,
-      size: await rustAttachment.getSize(),
-      path: "${attachment.directory}/$target"
-    );
-    await as.saveToDisk(file);
 
-    return true;
+    // Atomic hand-off: only the fully-downloaded file ever lands at finalPath, so a
+    // crash or connection drop mid-download can never leave a corrupt/partial file
+    // there for the player to pick up.
+    try {
+      await tempFile.rename(finalPath);
+    } on FileSystemException {
+      if (await finalFile.exists()) {
+        await tempFile.delete().catchError((_) => tempFile);
+      } else {
+        rethrow;
+      }
+    }
+
+    return PlatformFile(name: basename(finalPath), size: await finalFile.length(), path: finalPath);
   }
 
   @override

@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:bluebubbles/app/layouts/conversation_view/widgets/message/attachment/live_photo_player.dart';
 import 'package:bluebubbles/app/wrappers/stateful_boilerplate.dart';
 import 'package:bluebubbles/helpers/helpers.dart';
 import 'package:bluebubbles/database/models.dart';
 import 'package:bluebubbles/services/services.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -96,17 +96,14 @@ class _ImageViewerState extends OptimizedState<ImageViewer> with AutomaticKeepAl
               minHeight: 40,
               minWidth: 100,
             ),
-            child: Stack(
-              alignment: !widget.isFromMe ? Alignment.topRight : Alignment.topLeft,
-              children: [
-                w,
-                if (attachment.hasLivePhoto)
-                  const Padding(
-                    padding: EdgeInsets.all(10.0),
-                    child: Icon(CupertinoIcons.smallcircle_circle, color: Colors.white, size: 20),
-                  ),
-              ],
-            ),
+            child: attachment.hasLivePhoto && !kIsWeb
+                ? LivePhotoPlayer(
+                    attachment: attachment,
+                    stillChild: w,
+                    badgeAlignment: !widget.isFromMe ? Alignment.topRight : Alignment.topLeft,
+                    controller: widget.controller,
+                  )
+                : w,
           ),
           firstChild: SizedBox(
             width: min((attachment.width?.toDouble() ?? ns.width(context) * 0.5), ns.width(context) * 0.5),

@@ -840,9 +840,18 @@ class _MessagePopupState extends OptimizedState<MessagePopup> with SingleTickerP
     try {
       for (Attachment? element in toDownload) {
         attachmentObs.value = element;
-        final nameSplit = element!.transferName!.split(".");
-        await backend.downloadLivePhoto(element, "${nameSplit.take(nameSplit.length - 1).join(".")}.mov",
+        final file = await as.fetchLivePhotoDeduped(element!,
             onReceiveProgress: (count, total) => progress.value = count);
+        if (file == null) {
+          throw Exception("No Live Photo video available for this attachment!");
+        }
+        final nameSplit = element.transferName!.split(".");
+        await as.saveToDisk(PlatformFile(
+          name: "${nameSplit.take(nameSplit.length - 1).join(".")}.mov",
+          path: file.path,
+          bytes: file.bytes,
+          size: file.size,
+        ));
       }
       downloadingAttachments.value = false;
     } catch (ex, trace) {

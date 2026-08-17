@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:bluebubbles/database/models.dart';
+import 'package:bluebubbles/services/network/backend_service.dart';
 import 'package:bluebubbles/services/services.dart';
 import 'package:bluebubbles/helpers/helpers.dart';
 import 'package:bluebubbles/utils/logger/logger.dart';
@@ -28,6 +29,41 @@ import 'package:video_thumbnail/video_thumbnail.dart';
 AttachmentsService as = Get.isRegistered<AttachmentsService>() ? Get.find<AttachmentsService>() : Get.put(AttachmentsService());
 
 class AttachmentsService extends GetxService {
+
+  // Dedupes concurrent Live Photo fetches for the same attachment (e.g. a rapid
+  // double-tap on the LIVE badge, or an in-app play racing "Save Live Photo")
+  // so only one download is ever in flight per attachment guid.
+  final Map<String, Future<PlatformFile?>> _livePhotoFetches = {};
+
+  Future<PlatformFile?> fetchLivePhotoDeduped(Attachment attachment, {void Function(int, int)? onReceiveProgress}) {
+    final guid = attachment.guid!;
+    final existing = _livePhotoFetches[guid];
+    if (existing != null) return existing;
+    final future = backend.fetchLivePhoto(attachment, onReceiveProgress: onReceiveProgress)
+        .whenComplete(() => _livePhotoFetches.remove(guid));
+    _livePhotoFetches[guid] = future;
+    return future;
+  }
+
+  // Enforces "at most one Live Photo playing app-wide": starting a new one stops
+  // whatever was previously playing (bubble or fullscreen, any chat).
+  String? _activeLivePhotoGuid;
+  void Function()? _stopActiveLivePhoto;
+
+  void registerLivePhotoPlaying(String guid, void Function() stop) {
+    if (_activeLivePhotoGuid != null && _activeLivePhotoGuid != guid) {
+      _stopActiveLivePhoto?.call();
+    }
+    _activeLivePhotoGuid = guid;
+    _stopActiveLivePhoto = stop;
+  }
+
+  void unregisterLivePhotoPlaying(String guid) {
+    if (_activeLivePhotoGuid == guid) {
+      _activeLivePhotoGuid = null;
+      _stopActiveLivePhoto = null;
+    }
+  }
 
   dynamic getContent(Attachment attachment, {String? path, bool? autoDownload, Function(PlatformFile)? onComplete, bool forExtension = false}) {
     if ((attachment.guid?.startsWith("temp") ?? false) && !forExtension) {

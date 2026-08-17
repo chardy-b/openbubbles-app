@@ -196,6 +196,30 @@ class _AttachmentPanelState extends OptimizedState<AttachmentPanel> {
                   SettingsHeader(
                       iosSubtitle: iosSubtitle,
                       materialSubtitle: materialSubtitle,
+                      text: "Live Photos"),
+                if (!kIsWeb)
+                  SettingsSection(
+                    backgroundColor: tileColor,
+                    children: [
+                      const SettingsSubtitle(
+                        subtitle: "Play the video portion of Live Photos by tapping (or press-and-holding in fullscreen) the LIVE badge",
+                        bottomPadding: false,
+                      ),
+                      Obx(() => SettingsSwitch(
+                            onChanged: (bool val) {
+                              ss.settings.playLivePhotos.value = val;
+                              saveSettings();
+                            },
+                            initialVal: ss.settings.playLivePhotos.value,
+                            title: "Play Live Photos",
+                            backgroundColor: tileColor,
+                          )),
+                    ],
+                  ),
+                if (!kIsWeb)
+                  SettingsHeader(
+                      iosSubtitle: iosSubtitle,
+                      materialSubtitle: materialSubtitle,
                       text: "Attachment Viewer"),
                 if (!kIsWeb)
                   SettingsSection(

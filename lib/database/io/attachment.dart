@@ -342,6 +342,8 @@ class Attachment {
 
   String get convertedPath => "$path.png";
 
+  String get livePhotoPath => "$path.live.mov";
+
   bool get existsOnDisk => File(path).existsSync();
 
   Future<bool> get existsOnDiskAsync async => await File(path).exists();

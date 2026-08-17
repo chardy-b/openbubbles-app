@@ -41,7 +41,11 @@ abstract class BackendService {
       {void Function(int, int)? onSendProgress, CancelToken? cancelToken});
   Future<bool> deleteChatIcon(Chat chat, {CancelToken? cancelToken});
   bool supportsFocusStates();
-  Future<bool> downloadLivePhoto(Attachment att, String target,
+  // Downloads (or reuses a cached copy of) the paired Live Photo video into
+  // attachment.livePhotoPath for in-app playback / saving. Never touches the
+  // gallery/save-file flow itself. Returns null if this attachment has no
+  // fetchable Live Photo video.
+  Future<PlatformFile?> fetchLivePhoto(Attachment att,
       {void Function(int, int)? onReceiveProgress, CancelToken? cancelToken});
   bool canSchedule();
   bool supportsFindMy();
